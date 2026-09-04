@@ -1,0 +1,177 @@
+import React, { useState } from 'react';
+import { useLocalStorage } from '../../hooks/useLocalStorage';
+import { Plus, Trash2, ArrowRight, ArrowLeft, Check, Sparkles } from 'lucide-react';
+
+const INITIAL_KANBAN = [
+  { id: 'k1', text: 'Structure virtual 3D forest environment', status: 'done', tag: '3D World' },
+  { id: 'k2', text: 'Configure ambient lo-fi sound engine', status: 'in-progress', tag: 'Audio' },
+  { id: 'k3', text: 'Daily 2-hour deep focus milestone', status: 'todo', tag: 'Productivity' },
+  { id: 'k4', text: 'Draft product roadmap notes in Notion', status: 'todo', tag: 'Planning' }
+];
+
+export default function TaskBoard({ accentColor = '#34d399' }) {
+  const [tasks, setTasks] = useLocalStorage('aetheria_kanban_tasks', INITIAL_KANBAN);
+  const [newText, setNewText] = useState('');
+  const [newTag, setNewTag] = useState('Task');
+
+  const addTask = (e) => {
+    e.preventDefault();
+    if (!newText.trim()) return;
+    const newTask = {
+      id: `task-${Date.now()}`,
+      text: newText.trim(),
+      status: 'todo',
+      tag: newTag
+    };
+    setTasks([...tasks, newTask]);
+    setNewText('');
+  };
+
+  const moveTask = (id, direction) => {
+    setTasks(tasks.map(t => {
+      if (t.id !== id) return t;
+      if (direction === 'next') {
+        const nextStatus = t.status === 'todo' ? 'in-progress' : 'done';
+        return { ...t, status: nextStatus };
+      } else {
+        const prevStatus = t.status === 'done' ? 'in-progress' : 'todo';
+        return { ...t, status: prevStatus };
+      }
+    }));
+  };
+
+  const deleteTask = (id) => {
+    setTasks(tasks.filter(t => t.id !== id));
+  };
+
+  const columns = [
+    { id: 'todo', name: 'To Do', color: '#94a3b8' },
+    { id: 'in-progress', name: 'In Progress', color: '#f59e0b' },
+    { id: 'done', name: 'Done', color: '#10b981' }
+  ];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '14px' }}>
+      {/* Quick Add Bar */}
+      <form onSubmit={addTask} style={{ display: 'flex', gap: '8px' }}>
+        <input 
+          type="text"
+          placeholder="New action item..."
+          value={newText}
+          onChange={e => setNewText(e.target.value)}
+          className="input-glass"
+          style={{ fontSize: '12px', padding: '8px 12px', flex: 2 }}
+        />
+        <input 
+          type="text"
+          placeholder="Tag (e.g. Code, Focus)"
+          value={newTag}
+          onChange={e => setNewTag(e.target.value)}
+          className="input-glass"
+          style={{ fontSize: '12px', padding: '8px 10px', flex: 1 }}
+        />
+        <button type="submit" className="btn-primary" style={{ padding: '8px 14px', fontSize: '12px' }}>
+          <Plus size={14} />
+        </button>
+      </form>
+
+      {/* 3 Columns Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', flex: 1, minHeight: '280px' }}>
+        {columns.map(col => {
+          const colTasks = tasks.filter(t => t.status === col.id);
+          return (
+            <div 
+              key={col.id}
+              style={{
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: '1px solid var(--glass-border)',
+                borderRadius: 'var(--radius-md)',
+                padding: '10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
+              }}
+            >
+              {/* Column Title */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '6px', borderBottom: '1px solid var(--glass-border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: col.color }} />
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{col.name}</span>
+                </div>
+                <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                  {colTasks.length}
+                </span>
+              </div>
+
+              {/* Task Items */}
+              <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {colTasks.map(task => (
+                  <div
+                    key={task.id}
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.05)',
+                      border: '1px solid var(--glass-border)',
+                      borderRadius: 'var(--radius-sm)',
+                      padding: '8px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                      transition: 'var(--transition-fast)'
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', color: 'var(--text-primary)', wordBreak: 'break-word' }}>
+                      {task.text}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '2px' }}>
+                      <span 
+                        style={{ 
+                          fontSize: '9px', 
+                          fontWeight: 600, 
+                          color: col.color, 
+                          background: `${col.color}22`,
+                          padding: '2px 6px',
+                          borderRadius: '4px'
+                        }}
+                      >
+                        {task.tag}
+                      </span>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+                        {col.id !== 'todo' && (
+                          <button 
+                            onClick={() => moveTask(task.id, 'prev')}
+                            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
+                            title="Move back"
+                          >
+                            <ArrowLeft size={12} />
+                          </button>
+                        )}
+                        {col.id !== 'done' && (
+                          <button 
+                            onClick={() => moveTask(task.id, 'next')}
+                            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
+                            title="Move forward"
+                          >
+                            <ArrowRight size={12} />
+                          </button>
+                        )}
+                        <button 
+                          onClick={() => deleteTask(task.id)}
+                          style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', marginLeft: '4px' }}
+                          title="Delete task"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
