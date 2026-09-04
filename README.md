@@ -90,8 +90,8 @@ Built with **React 19**, **Vite**, and **VisionOS/macOS-inspired glassmorphism**
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-username/aetheria-workspace.git
-   cd aetheria-workspace
+   git clone https://github.com/yash-vrdhan/Aetheria_workspace.git
+   cd Aetheria_workspace
    ```
 
 2. **Install dependencies:**

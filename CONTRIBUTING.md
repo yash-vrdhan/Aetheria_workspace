@@ -45,11 +45,11 @@ This project and everyone participating in it is governed by the [Aetheria Code 
 ### 2. Fork & Clone
 ```bash
 # Clone your fork
-git clone https://github.com/<your-username>/workstation.git
-cd workstation
+git clone https://github.com/<your-username>/Aetheria_workspace.git
+cd Aetheria_workspace
 
 # Add upstream remote
-git remote add upstream https://github.com/<original-owner>/workstation.git
+git remote add upstream https://github.com/yash-vrdhan/Aetheria_workspace.git
 ```
 
 ### 3. Install Dependencies
