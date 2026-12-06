@@ -1,7 +1,8 @@
-import React from 'react';
-import { 
-  Trees, Music, Sliders, Timer, Calendar, 
-  Bot, FileText, CheckSquare, Eye, EyeOff 
+import React, { useRef, useState } from 'react';
+import { motion, AnimatePresence, animate, useMotionValue, useSpring, useTransform } from 'motion/react';
+import {
+  Trees, Music, Sliders, Timer, Calendar,
+  Bot, FileText, CheckSquare, Eye, EyeOff
 } from 'lucide-react';
 
 export const DOCK_ITEMS = [
@@ -15,38 +16,116 @@ export const DOCK_ITEMS = [
   { id: 'board', label: 'Action Kanban Board', icon: CheckSquare }
 ];
 
-export default function Dock({ windowsState, toggleWindow, zenMode, setZenMode }) {
-  return (
-    <div className="dock-container">
-      {DOCK_ITEMS.map(item => {
-        const Icon = item.icon;
-        const win = windowsState[item.id];
-        const isOpen = win?.isOpen;
-        const isMinimized = win?.isMinimized;
+const BASE = 46;
+const MAGNIFY = 1.6;
+const SPREAD = 150;
+const SIZE_SPRING = { stiffness: 420, damping: 32, mass: 0.5 };
 
-        return (
-          <div
-            key={item.id}
-            className={`dock-item ${isOpen && !isMinimized ? 'open' : ''}`}
-            onClick={() => toggleWindow(item.id)}
+function DockIcon({ mouseX, icon: Icon, label, onClick, isOpen = false, isMinimized = false, active = false, pressed }) {
+  const ref = useRef(null);
+  const [showTip, setShowTip] = useState(false);
+  const bounceY = useMotionValue(0);
+
+  const distance = useTransform(mouseX, (x) => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect || !Number.isFinite(x)) return SPREAD * 2;
+    return x - (rect.left + rect.width / 2);
+  });
+  const targetSize = useTransform(distance, [-SPREAD, 0, SPREAD], [BASE, BASE * MAGNIFY, BASE]);
+  const size = useSpring(targetSize, SIZE_SPRING);
+  const iconScale = useTransform(size, (s) => s / BASE);
+
+  const handleClick = () => {
+    animate(bounceY, [0, -16, 0, -6, 0], { duration: 0.5, ease: 'easeOut' });
+    onClick();
+  };
+
+  return (
+    <motion.button
+      ref={ref}
+      type="button"
+      className={`dock-item ${isOpen && !isMinimized ? 'open' : ''} ${active ? 'is-active' : ''}`}
+      style={{ width: size, height: size, y: bounceY }}
+      onClick={handleClick}
+      onHoverStart={() => setShowTip(true)}
+      onHoverEnd={() => setShowTip(false)}
+      onFocus={(e) => setShowTip(e.currentTarget.matches(':focus-visible'))}
+      onBlur={() => setShowTip(false)}
+      whileTap={{ scale: 0.92 }}
+      aria-label={label}
+      aria-pressed={pressed}
+    >
+      <motion.span className="dock-icon" style={{ scale: iconScale }}>
+        <Icon size={20} />
+      </motion.span>
+
+      <AnimatePresence>
+        {showTip && (
+          <motion.span
+            className="dock-tooltip"
+            role="tooltip"
+            initial={{ opacity: 0, y: 4, x: '-50%' }}
+            animate={{ opacity: 1, y: 0, x: '-50%' }}
+            exit={{ opacity: 0, y: 2, x: '-50%', transition: { duration: 0.08 } }}
+            transition={{ type: 'spring', stiffness: 500, damping: 34 }}
           >
-            <Icon size={20} />
-            <div className="dock-tooltip">{item.label}</div>
-          </div>
+            {label}
+          </motion.span>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isOpen && (
+          <motion.span
+            className="dock-dot"
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: isMinimized ? 0.45 : 1 }}
+            exit={{ scale: 0, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+          />
+        )}
+      </AnimatePresence>
+    </motion.button>
+  );
+}
+
+export default function Dock({ windowsState, toggleWindow, zenMode, setZenMode }) {
+  const mouseX = useMotionValue(Infinity);
+
+  return (
+    <motion.nav
+      className="dock-container"
+      aria-label="Dock"
+      onPointerMove={(e) => {
+        if (e.pointerType === 'mouse') mouseX.set(e.clientX);
+      }}
+      onPointerLeave={() => mouseX.set(Infinity)}
+    >
+      {DOCK_ITEMS.map((item) => {
+        const win = windowsState[item.id];
+        return (
+          <DockIcon
+            key={item.id}
+            mouseX={mouseX}
+            icon={item.icon}
+            label={item.label}
+            isOpen={!!win?.isOpen}
+            isMinimized={!!win?.isMinimized}
+            onClick={() => toggleWindow(item.id)}
+          />
         );
       })}
 
-      <div style={{ width: '1px', height: '24px', background: 'var(--glass-border)', margin: '0 4px' }} />
+      <div className="dock-divider" />
 
-      {/* Zen Mode Button */}
-      <div 
-        className="dock-item"
+      <DockIcon
+        mouseX={mouseX}
+        icon={zenMode ? EyeOff : Eye}
+        label={zenMode ? 'Exit Zen Mode (H)' : 'Zen Sanctuary Mode (H)'}
+        active={zenMode}
+        pressed={zenMode}
         onClick={() => setZenMode(!zenMode)}
-        style={{ color: zenMode ? 'var(--accent-current)' : 'var(--text-secondary)' }}
-      >
-        {zenMode ? <EyeOff size={20} /> : <Eye size={20} />}
-        <div className="dock-tooltip">{zenMode ? 'Exit Zen Mode (H)' : 'Zen Sanctuary Mode (H)'}</div>
-      </div>
-    </div>
+      />
+    </motion.nav>
   );
 }

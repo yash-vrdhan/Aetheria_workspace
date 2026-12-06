@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import { soundSynth } from './SoundSynth';
 import { 
   CloudRain, Wind, Waves, Bird, Bug, Flame, CloudLightning, 
-  Volume2, VolumeX, Sparkles, Sliders 
+  Sparkles
 } from 'lucide-react';
 
 const SOUNDS = [
@@ -24,16 +25,10 @@ const PRESETS = [
 ];
 
 export default function AmbientMixer({ accentColor = '#34d399' }) {
-  const [volumes, setVolumes] = useState({
-    rain: 0,
-    wind: 0,
-    birds: 0,
-    stream: 0,
-    crickets: 0,
-    campfire: 0,
-    thunder: 0,
-    noise: 0
-  });
+  // Seed from the live synth so reopening the window shows what is actually playing.
+  const [volumes, setVolumes] = useState(() =>
+    Object.fromEntries(SOUNDS.map(({ id }) => [id, soundSynth.channels?.[id]?.gain?.gain?.value ?? 0]))
+  );
 
   const handleVolumeChange = (id, value) => {
     const val = parseFloat(value);
@@ -100,15 +95,17 @@ export default function AmbientMixer({ accentColor = '#34d399' }) {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
           {PRESETS.map(p => (
-            <button
+            <motion.button
               key={p.name}
               onClick={() => applyPreset(p)}
+              whileTap={{ scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
               className="btn-secondary"
               style={{ padding: '6px 10px', fontSize: '11px', justifyContent: 'flex-start' }}
             >
               <Sparkles size={12} style={{ color: accentColor }} />
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-            </button>
+            </motion.button>
           ))}
         </div>
       </div>
@@ -118,24 +115,28 @@ export default function AmbientMixer({ accentColor = '#34d399' }) {
         <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
           Sound Channels
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
           {SOUNDS.map(sound => {
             const Icon = sound.icon;
             const currentVal = volumes[sound.id] || 0;
             const isActive = currentVal > 0;
 
             return (
-              <div
+              <motion.div
                 key={sound.id}
+                initial={false}
+                animate={{
+                  backgroundColor: isActive ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.03)',
+                  borderColor: isActive ? sound.color : 'rgba(255, 255, 255, 0.1)'
+                }}
+                transition={{ duration: 0.2 }}
                 style={{
                   padding: '10px',
                   borderRadius: 'var(--radius-md)',
-                  background: isActive ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.03)',
-                  border: isActive ? `1px solid ${sound.color}` : '1px solid var(--glass-border)',
+                  border: '1px solid',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '6px',
-                  transition: 'var(--transition-fast)'
+                  gap: '6px'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -157,8 +158,9 @@ export default function AmbientMixer({ accentColor = '#34d399' }) {
                   step="0.02"
                   value={currentVal}
                   onChange={(e) => handleVolumeChange(sound.id, e.target.value)}
+                  aria-label={`${sound.name} volume`}
                 />
-              </div>
+              </motion.div>
             );
           })}
         </div>

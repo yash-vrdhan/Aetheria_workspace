@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { AnimatePresence, LayoutGroup, Reorder } from 'motion/react';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
-import { Plus, Trash2, ArrowRight, ArrowLeft, Check, Sparkles } from 'lucide-react';
+import { Plus, Trash2, ArrowRight, ArrowLeft } from 'lucide-react';
 
 const INITIAL_KANBAN = [
   { id: 'k1', text: 'Structure virtual 3D forest environment', status: 'done', tag: '3D World' },
@@ -9,7 +10,7 @@ const INITIAL_KANBAN = [
   { id: 'k4', text: 'Draft product roadmap notes in Notion', status: 'todo', tag: 'Planning' }
 ];
 
-export default function TaskBoard({ accentColor = '#34d399' }) {
+export default function TaskBoard() {
   const [tasks, setTasks] = useLocalStorage('aetheria_kanban_tasks', INITIAL_KANBAN);
   const [newText, setNewText] = useState('');
   const [newTag, setNewTag] = useState('Task');
@@ -38,6 +39,12 @@ export default function TaskBoard({ accentColor = '#34d399' }) {
         return { ...t, status: prevStatus };
       }
     }));
+  };
+
+  // Reorder within one column while leaving every other column's tasks (and slots) untouched.
+  const reorderColumn = (status, newOrder) => {
+    const queue = [...newOrder];
+    setTasks(tasks.map(t => (t.status === status ? queue.shift() : t)));
   };
 
   const deleteTask = (id) => {
@@ -70,13 +77,14 @@ export default function TaskBoard({ accentColor = '#34d399' }) {
           className="input-glass"
           style={{ fontSize: '12px', padding: '8px 10px', flex: 1 }}
         />
-        <button type="submit" className="btn-primary" style={{ padding: '8px 14px', fontSize: '12px' }}>
+        <button type="submit" className="btn-primary" aria-label="Add task" style={{ padding: '8px 14px', fontSize: '12px' }}>
           <Plus size={14} />
         </button>
       </form>
 
       {/* 3 Columns Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', flex: 1, minHeight: '280px' }}>
+      <LayoutGroup>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', flex: 1, minHeight: '280px' }}>
         {columns.map(col => {
           const colTasks = tasks.filter(t => t.status === col.id);
           return (
@@ -104,11 +112,26 @@ export default function TaskBoard({ accentColor = '#34d399' }) {
               </div>
 
               {/* Task Items */}
-              <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <Reorder.Group
+                axis="y"
+                values={colTasks}
+                onReorder={(order) => reorderColumn(col.id, order)}
+                style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', listStyle: 'none', margin: 0, padding: 0 }}
+              >
+                <AnimatePresence initial={false}>
                 {colTasks.map(task => (
-                  <div
+                  <Reorder.Item
+                    as="div"
                     key={task.id}
-                    style={{
+                    value={task}
+                    layout="position"
+                    layoutId={task.id}
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.12 } }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    whileDrag={{ scale: 1.03, boxShadow: '0 12px 28px rgba(0,0,0,0.45)', cursor: 'grabbing', zIndex: 5 }}
+                    style={{ cursor: 'grab',
                       background: 'rgba(255, 255, 255, 0.05)',
                       border: '1px solid var(--glass-border)',
                       borderRadius: 'var(--radius-sm)',
@@ -116,7 +139,6 @@ export default function TaskBoard({ accentColor = '#34d399' }) {
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '6px',
-                      transition: 'var(--transition-fast)'
                     }}
                   >
                     <div style={{ fontSize: '12px', color: 'var(--text-primary)', wordBreak: 'break-word' }}>
@@ -143,6 +165,7 @@ export default function TaskBoard({ accentColor = '#34d399' }) {
                             onClick={() => moveTask(task.id, 'prev')}
                             style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
                             title="Move back"
+                            aria-label="Move back"
                           >
                             <ArrowLeft size={12} />
                           </button>
@@ -152,6 +175,7 @@ export default function TaskBoard({ accentColor = '#34d399' }) {
                             onClick={() => moveTask(task.id, 'next')}
                             style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
                             title="Move forward"
+                            aria-label="Move forward"
                           >
                             <ArrowRight size={12} />
                           </button>
@@ -160,18 +184,21 @@ export default function TaskBoard({ accentColor = '#34d399' }) {
                           onClick={() => deleteTask(task.id)}
                           style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', marginLeft: '4px' }}
                           title="Delete task"
+                          aria-label="Delete task"
                         >
                           <Trash2 size={12} />
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </Reorder.Item>
                 ))}
-              </div>
+                </AnimatePresence>
+              </Reorder.Group>
             </div>
           );
         })}
       </div>
+      </LayoutGroup>
     </div>
   );
 }

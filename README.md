@@ -28,10 +28,16 @@ Built with **React 19**, **Vite**, and **VisionOS/macOS-inspired glassmorphism**
 
 ## ✨ Features
 
-### 🌲 1. Living 3D Biomes & Atmospheric Weather
-- **Dynamic Biomes**: Switch between *Enchanted Pine*, *Sakura Blossoms*, *Nordic Fjords*, *Highland Mist*, and *Tropical Coast*.
-- **Atmospheric Weather Engine**: Dynamic rain, thunderstorm, gentle snowfall, golden hour sunset, and drifting mist with interactive particle physics.
-- **3D Parallax & Depth**: Cursor-reactive parallax camera depth and layered vector forest scenery.
+### 🌲 1. Living 3D Realms & Atmospheric Weather
+- **Immersive 3D Realms**: Built with *three.js*, *React Three Fiber*, and *drei*:
+  - *Whispering Pines*: instanced, wind-swayed forest with fireflies, light shafts, and day/night driven by your local clock.
+  - *Aurora Lake*: reflective lake, shader-driven aurora, and stars.
+  - *Sky Garden*: floating islands, drifting blossom petals, and clouds.
+  - *Coastal Drive*: a driving scene with switchable cameras.
+- **Cinematic Rendering**: Bloom, vignette, and film grain post-processing via three.js addons, a GSAP camera fly-in, and cursor-driven parallax.
+- **Adaptive Performance**: Quality scales with `PerformanceMonitor` and `AdaptiveDpr`, rendering pauses when the tab is hidden, and each realm is code-split so only the active one loads.
+- **2D Biomes**: Classic vector scenes (*Enchanted Pine*, *Sakura Blossoms*, *Nordic Fjords*, *Highland Mist*, *Tropical Coast*) remain available alongside the 3D realms.
+- **Weather**: Clear, rain, thunderstorm (with lightning), snow, and mist, rendered in both the 3D and 2D scenes.
 
 ### 🎧 2. Ambient Audio & Focus Lo-Fi Radio
 - **Multi-Channel Soundscape Mixer**: Layer individual volume controls for *Rain on Leaves*, *Forest Winds*, *Campfire Crackle*, *Night Crickets*, *Gentle Stream*, *Birds Chirping*, and *Thunder*.
@@ -62,10 +68,29 @@ Built with **React 19**, **Vite**, and **VisionOS/macOS-inspired glassmorphism**
 - **Custom System Directives**: Configurable AI tone and personality (Focus Coach, Technical Architect, Minimalist Scribe).
 
 ### 🖥️ 8. VisionOS Glass Desktop Environment
-- **Draggable & Resizable Subwindows**: Arrange your ideal multi-tasking workspace layout.
+- **Draggable & Resizable Subwindows**: Arrange your ideal multi-tasking workspace layout. Window positions and sizes are remembered across reloads.
 - **Interactive macOS Dock**: Quick launch, minimize, and restore windows.
 - **Zen Mode (`H`)**: Hide all UI chrome with a single keystroke to immerse in the living nature backdrop.
-- **Command Palette (`Cmd+K` / `Ctrl+K`)**: Lightning-fast search to switch biomes, trigger weather, open tools, or activate shortcuts.
+- **Command Palette (`Cmd+K` / `Ctrl+K`)**: Lightning-fast search to switch biomes, trigger weather, open tools, or activate shortcuts. With keyboard navigation.
+
+### 🪄 9. Motion-Powered Interface
+- **Spring Animations**: Windows open, close, and minimize-to-dock with spring physics (via [Motion](https://motion.dev/)).
+- **macOS Dock Magnification**: Dock icons scale smoothly under the cursor.
+- **Drag-to-Reorder Kanban**: Move tasks between columns and reorder them by dragging.
+- **Animated Pomodoro Ring**: Smooth, spring-driven progress for the focus timer.
+- **Reduced Motion**: All animations respect the system `prefers-reduced-motion` setting.
+
+---
+
+## 🧰 Built With
+
+- [three.js](https://threejs.org/) — 3D rendering engine
+- [React Three Fiber](https://r3f.docs.pmnd.rs/) — React renderer for three.js
+- [drei](https://drei.docs.pmnd.rs/) — Helpers for React Three Fiber
+- [Motion](https://motion.dev/) — Animation library for React UI
+- [GSAP](https://gsap.com/) — Camera fly-in and timeline animation
+- [lucide-react](https://lucide.dev/) — Icon set
+- [Vite](https://vitejs.dev/) — Build tool and dev server
 
 ---
 

@@ -8,6 +8,40 @@ import tropicalBeachImg from '../../assets/scenes/tropical_beach.jpg';
 import enchantedRedwoodImg from '../../assets/scenes/enchanted_redwood.jpg';
 
 export const BIOMES = {
+  // ──────────── 3D Interactive Scenes ────────────
+  whisperingPines: {
+    id: 'whisperingPines',
+    name: 'Whispering Pines',
+    tagline: 'A living pine forest with fireflies and drifting mist',
+    accentColor: '#34d399',
+    glowColor: 'rgba(52, 211, 153, 0.35)',
+    category: '3d'
+  },
+  auroraLake: {
+    id: 'auroraLake',
+    name: 'Aurora Lake',
+    tagline: 'Northern lights over a mirror-still mountain lake',
+    accentColor: '#2dd4bf',
+    glowColor: 'rgba(45, 212, 191, 0.35)',
+    category: '3d'
+  },
+  skyGarden: {
+    id: 'skyGarden',
+    name: 'Sky Garden',
+    tagline: 'Floating blossom islands above a sunset cloud sea',
+    accentColor: '#f472b6',
+    glowColor: 'rgba(244, 114, 182, 0.35)',
+    category: '3d'
+  },
+  coastalDrive: {
+    id: 'coastalDrive',
+    name: 'Coastal Drive',
+    tagline: 'Endless ocean highway at golden hour',
+    accentColor: '#38bdf8',
+    glowColor: 'rgba(56, 189, 248, 0.35)',
+    category: '3d'
+  },
+  
   // ──────────── Original Vector Scenes ────────────
   pine: {
     id: 'pine',

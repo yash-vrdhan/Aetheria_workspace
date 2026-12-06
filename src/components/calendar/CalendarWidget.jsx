@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { 
   ChevronLeft, ChevronRight, Plus, Trash2, Calendar as CalIcon, 
-  Clock, Tag, Check, Circle 
+  Clock, Check, Circle 
 } from 'lucide-react';
 
 const TAG_COLORS = [
@@ -12,15 +13,18 @@ const TAG_COLORS = [
   { id: 'personal', name: 'Personal Care', color: '#ec4899' }
 ];
 
+const toDateStr = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 const INITIAL_EVENTS = [
-  { id: '1', title: 'Deep Work: Project Architecture & Core Logic', date: new Date().toISOString().split('T')[0], time: '10:00 AM', tag: 'deepwork', completed: false },
-  { id: '2', title: 'Forest Meditation & Screen Break', date: new Date().toISOString().split('T')[0], time: '02:30 PM', tag: 'personal', completed: true },
-  { id: '3', title: 'Design Review & Ambience Polish', date: new Date(Date.now() + 86400000).toISOString().split('T')[0], time: '04:00 PM', tag: 'meeting', completed: false }
+  { id: '1', title: 'Deep Work: Project Architecture & Core Logic', date: toDateStr(new Date()), time: '10:00 AM', tag: 'deepwork', completed: false },
+  { id: '2', title: 'Forest Meditation & Screen Break', date: toDateStr(new Date()), time: '02:30 PM', tag: 'personal', completed: true },
+  { id: '3', title: 'Design Review & Ambience Polish', date: toDateStr(new Date(Date.now() + 86400000)), time: '04:00 PM', tag: 'meeting', completed: false }
 ];
 
 export default function CalendarWidget({ accentColor = '#34d399' }) {
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(() => toDateStr(new Date()));
   const [events, setEvents] = useLocalStorage('aetheria_calendar_events', INITIAL_EVENTS);
   const [showAddForm, setShowAddForm] = useState(false);
   
@@ -89,10 +93,10 @@ export default function CalendarWidget({ accentColor = '#34d399' }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <button onClick={handlePrevMonth} className="btn-icon" style={{ width: '28px', height: '28px' }}>
+          <button onClick={handlePrevMonth} aria-label="Previous month" className="btn-icon" style={{ width: '28px', height: '28px' }}>
             <ChevronLeft size={14} />
           </button>
-          <button onClick={handleNextMonth} className="btn-icon" style={{ width: '28px', height: '28px' }}>
+          <button onClick={handleNextMonth} aria-label="Next month" className="btn-icon" style={{ width: '28px', height: '28px' }}>
             <ChevronRight size={14} />
           </button>
         </div>
@@ -118,16 +122,18 @@ export default function CalendarWidget({ accentColor = '#34d399' }) {
           const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
           const isSelected = selectedDate === dateStr;
           const hasEvents = events.some(ev => ev.date === dateStr);
-          const isToday = new Date().toISOString().split('T')[0] === dateStr;
+          const isToday = toDateStr(new Date()) === dateStr;
 
           return (
             <button
               key={dayNum}
               onClick={() => setSelectedDate(dateStr)}
+              aria-pressed={isSelected}
+              aria-label={`${monthNames[month]} ${dayNum}, ${year}`}
               style={{
                 height: '32px',
                 borderRadius: 'var(--radius-sm)',
-                background: isSelected ? accentColor : isToday ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.02)',
+                background: isToday && !isSelected ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.02)',
                 border: isToday && !isSelected ? `1px solid ${accentColor}` : '1px solid transparent',
                 color: isSelected ? '#030712' : isToday ? accentColor : 'var(--text-primary)',
                 fontWeight: isSelected || isToday ? 700 : 400,
@@ -140,7 +146,14 @@ export default function CalendarWidget({ accentColor = '#34d399' }) {
                 transition: 'var(--transition-fast)'
               }}
             >
-              {dayNum}
+              {isSelected && (
+                <motion.span
+                  layoutId="cal-selected-day"
+                  transition={{ type: 'spring', stiffness: 500, damping: 36 }}
+                  style={{ position: 'absolute', inset: 0, borderRadius: 'var(--radius-sm)', background: accentColor }}
+                />
+              )}
+              <span style={{ position: 'relative' }}>{dayNum}</span>
               {hasEvents && !isSelected && (
                 <div 
                   style={{
@@ -166,6 +179,7 @@ export default function CalendarWidget({ accentColor = '#34d399' }) {
           </div>
           <button 
             onClick={() => setShowAddForm(!showAddForm)}
+            aria-expanded={showAddForm}
             className="btn-secondary"
             style={{ padding: '4px 10px', fontSize: '11px' }}
           >
@@ -174,7 +188,16 @@ export default function CalendarWidget({ accentColor = '#34d399' }) {
         </div>
 
         {/* Add Event Form Modal / Inline */}
+        <AnimatePresence initial={false}>
         {showAddForm && (
+          <motion.div
+            key="add-form"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+            style={{ overflow: 'hidden' }}
+          >
           <form 
             onSubmit={handleAddEvent}
             style={{
@@ -238,20 +261,28 @@ export default function CalendarWidget({ accentColor = '#34d399' }) {
               </button>
             </div>
           </form>
+          </motion.div>
         )}
+        </AnimatePresence>
 
         {/* Event List */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '180px', overflowY: 'auto' }}>
+          <AnimatePresence initial={false} mode="popLayout">
           {selectedDateEvents.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '16px 0', color: 'var(--text-muted)', fontSize: '12px' }}>
+            <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ textAlign: 'center', padding: '16px 0', color: 'var(--text-muted)', fontSize: '12px' }}>
               No tasks scheduled for this day. Click "+ Add Task" to plan.
-            </div>
+            </motion.div>
           ) : (
             selectedDateEvents.map(ev => {
               const tagInfo = TAG_COLORS.find(t => t.id === ev.tag) || TAG_COLORS[0];
               return (
-                <div
+                <motion.div
                   key={ev.id}
+                  layout="position"
+                  initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                  animate={{ opacity: ev.completed ? 0.6 : 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.12 } }}
+                  transition={{ type: 'spring', stiffness: 440, damping: 34 }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -260,16 +291,26 @@ export default function CalendarWidget({ accentColor = '#34d399' }) {
                     borderRadius: 'var(--radius-md)',
                     background: 'rgba(255, 255, 255, 0.04)',
                     borderLeft: `3px solid ${tagInfo.color}`,
-                    opacity: ev.completed ? 0.6 : 1,
-                    transition: 'var(--transition-fast)'
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
                     <button 
                       onClick={() => toggleEventComplete(ev.id)}
+                      aria-label={ev.completed ? 'Mark as not done' : 'Mark as done'}
                       style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', color: ev.completed ? '#10b981' : 'var(--text-muted)' }}
                     >
-                      {ev.completed ? <Check size={14} /> : <Circle size={14} />}
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={ev.completed ? 'done' : 'todo'}
+                          initial={{ scale: 0.4, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.4, opacity: 0 }}
+                          transition={{ duration: 0.12 }}
+                          style={{ display: 'flex' }}
+                        >
+                          {ev.completed ? <Check size={14} /> : <Circle size={14} />}
+                        </motion.span>
+                      </AnimatePresence>
                     </button>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div 
@@ -293,15 +334,17 @@ export default function CalendarWidget({ accentColor = '#34d399' }) {
 
                   <button 
                     onClick={() => deleteEvent(ev.id)}
+                    aria-label="Delete event"
                     className="btn-icon"
                     style={{ width: '22px', height: '22px', border: 'none' }}
                   >
                     <Trash2 size={12} />
                   </button>
-                </div>
+                </motion.div>
               );
             })
           )}
+          </AnimatePresence>
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence, animate, useMotionValue, useTransform } from 'motion/react';
 import { soundSynth } from '../audio/SoundSynth';
 import confetti from 'canvas-confetti';
 import { Play, Pause, RotateCcw, Flame, CheckCircle, Award, Coffee, Clock } from 'lucide-react';
@@ -15,34 +16,36 @@ export default function PomodoroTimer({ accentColor = '#34d399' }) {
   const [timeLeft, setTimeLeft] = useState(MODES.pomo.time);
   const [isRunning, setIsRunning] = useState(false);
   const [completedSessions, setCompletedSessions] = useLocalStorage('aetheria_pomo_sessions', 0);
-  const [streak, setStreak] = useLocalStorage('aetheria_pomo_streak', 1);
+  const [streak] = useLocalStorage('aetheria_pomo_streak', 1);
+  const endAtRef = useRef(0);
+  const ringScale = useMotionValue(1);
+  const glow = useMotionValue(0);
 
-  const totalTime = MODES[activeMode].time;
-  const progress = ((totalTime - timeLeft) / totalTime) * 100;
+  const mode = MODES[activeMode];
+  const totalTime = mode.time;
+  const progress = (totalTime - timeLeft) / totalTime;
 
   useEffect(() => {
-    let interval = null;
-    if (isRunning && timeLeft > 0) {
-      interval = setInterval(() => {
-        setTimeLeft(prev => prev - 1);
-      }, 1000);
-    } else if (timeLeft === 0 && isRunning) {
-      // Completed!
-      soundSynth.playChime();
-      setIsRunning(false);
-
-      if (activeMode === 'pomo') {
-        setCompletedSessions(c => c + 1);
-        confetti({
-          particleCount: 80,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
+    if (!isRunning) return undefined;
+    // Wall-clock based so the countdown never drifts or stalls in background tabs.
+    const interval = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (remaining === 0) {
+        clearInterval(interval);
+        setIsRunning(false);
+        soundSynth.playChime();
+        // One completion moment: the ring swells and flares, then confetti for focus sessions.
+        animate(ringScale, [1, 1.08, 1], { duration: 0.7, ease: 'easeOut' });
+        animate(glow, [0, 1, 0], { duration: 1.2, ease: 'easeOut' });
+        if (activeMode === 'pomo') {
+          setCompletedSessions((c) => c + 1);
+          confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+        }
       }
-    }
-
+    }, 200);
     return () => clearInterval(interval);
-  }, [isRunning, timeLeft, activeMode]);
+  }, [isRunning, activeMode, setCompletedSessions, ringScale, glow]);
 
   const switchMode = (modeKey) => {
     setActiveMode(modeKey);
@@ -51,12 +54,17 @@ export default function PomodoroTimer({ accentColor = '#34d399' }) {
   };
 
   const toggleTimer = () => {
+    if (!isRunning) {
+      const start = timeLeft === 0 ? totalTime : timeLeft;
+      setTimeLeft(start);
+      endAtRef.current = Date.now() + start * 1000;
+    }
     setIsRunning(!isRunning);
   };
 
   const resetTimer = () => {
     setIsRunning(false);
-    setTimeLeft(MODES[activeMode].time);
+    setTimeLeft(totalTime);
   };
 
   const formatTime = (seconds) => {
@@ -66,8 +74,7 @@ export default function PomodoroTimer({ accentColor = '#34d399' }) {
   };
 
   const radius = 80;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (progress / 100) * circumference;
+  const glowFilter = useTransform(glow, (g) => `drop-shadow(0 0 ${10 + g * 22}px ${mode.color})`);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '18px' }}>
@@ -81,30 +88,42 @@ export default function PomodoroTimer({ accentColor = '#34d399' }) {
           border: '1px solid var(--glass-border)'
         }}
       >
-        {Object.entries(MODES).map(([key, mode]) => {
+        {Object.entries(MODES).map(([key, m]) => {
           const isActive = activeMode === key;
-          const Icon = mode.icon;
+          const Icon = m.icon;
           return (
             <button
               key={key}
               onClick={() => switchMode(key)}
+              aria-pressed={isActive}
               style={{
+                position: 'relative',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '6px 14px',
+                padding: '6px 12px',
                 borderRadius: 'var(--radius-full)',
-                background: isActive ? accentColor : 'transparent',
+                background: 'transparent',
                 color: isActive ? '#030712' : 'var(--text-secondary)',
                 border: 'none',
                 fontSize: '12px',
                 fontWeight: isActive ? 600 : 500,
                 cursor: 'pointer',
-                transition: 'var(--transition-fast)'
+                whiteSpace: 'nowrap',
+                transition: 'color 0.15s'
               }}
             >
-              <Icon size={13} />
-              {mode.name}
+              {isActive && (
+                <motion.span
+                  layoutId="pomo-mode-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  style={{ position: 'absolute', inset: 0, borderRadius: 'var(--radius-full)', background: accentColor }}
+                />
+              )}
+              <span style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Icon size={13} />
+                {m.name}
+              </span>
             </button>
           );
         })}
@@ -112,33 +131,22 @@ export default function PomodoroTimer({ accentColor = '#34d399' }) {
 
       {/* Circular Timer Ring */}
       <div style={{ position: 'relative', width: '190px', height: '190px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <svg width="190" height="190" style={{ transform: 'rotate(-90deg)' }}>
-          {/* Background circle */}
-          <circle
+        <motion.svg width="190" height="190" style={{ rotate: -90, scale: ringScale }}>
+          <circle cx="95" cy="95" r={radius} stroke="rgba(255, 255, 255, 0.08)" strokeWidth="8" fill="transparent" />
+          <motion.circle
             cx="95"
             cy="95"
             r={radius}
-            stroke="rgba(255, 255, 255, 0.08)"
+            stroke={mode.color}
             strokeWidth="8"
-            fill="transparent"
-          />
-          {/* Animated Glowing Progress circle */}
-          <circle
-            cx="95"
-            cy="95"
-            r={radius}
-            stroke={MODES[activeMode].color}
-            strokeWidth="8"
-            strokeDasharray={circumference}
-            strokeDashoffset={strokeDashoffset}
             strokeLinecap="round"
             fill="transparent"
-            style={{
-              transition: 'stroke-dashoffset 0.5s ease',
-              filter: `drop-shadow(0 0 10px ${MODES[activeMode].color})`
-            }}
+            initial={false}
+            animate={{ pathLength: progress, opacity: progress > 0 ? 1 : 0 }}
+            transition={isRunning ? { duration: 0.9, ease: 'linear' } : { type: 'spring', stiffness: 160, damping: 26 }}
+            style={{ filter: glowFilter }}
           />
-        </svg>
+        </motion.svg>
 
         {/* Center Clock Display */}
         <div style={{ position: 'absolute', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -154,7 +162,7 @@ export default function PomodoroTimer({ accentColor = '#34d399' }) {
             {formatTime(timeLeft)}
           </span>
           <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-            {isRunning ? 'FOCUSING' : 'PAUSED'}
+            {isRunning ? (activeMode === 'pomo' ? 'FOCUSING' : 'RESTING') : timeLeft === 0 ? 'DONE' : 'PAUSED'}
           </span>
         </div>
       </div>
@@ -165,6 +173,7 @@ export default function PomodoroTimer({ accentColor = '#34d399' }) {
           onClick={resetTimer} 
           className="btn-icon" 
           title="Reset Interval"
+          aria-label="Reset timer"
         >
           <RotateCcw size={16} />
         </button>
@@ -175,19 +184,22 @@ export default function PomodoroTimer({ accentColor = '#34d399' }) {
           style={{
             padding: '10px 24px',
             fontSize: '14px',
-            background: MODES[activeMode].color,
-            boxShadow: `0 0 18px ${MODES[activeMode].color}66`
+            background: mode.color,
+            boxShadow: `0 0 18px ${mode.color}66`
           }}
         >
-          {isRunning ? (
-            <>
-              <Pause size={16} /> Pause
-            </>
-          ) : (
-            <>
-              <Play size={16} /> Start Focus
-            </>
-          )}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={isRunning ? 'pause' : 'start'}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              transition={{ duration: 0.1 }}
+            >
+              {isRunning ? <><Pause size={16} /> Pause</> : <><Play size={16} /> {activeMode === 'pomo' ? 'Start Focus' : 'Start Break'}</>}
+            </motion.span>
+          </AnimatePresence>
         </button>
       </div>
 
