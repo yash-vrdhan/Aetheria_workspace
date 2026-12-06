@@ -6,6 +6,8 @@
 
 ### *An immersive, living 3D virtual workstation crafted for deep work, tranquil focus, and creative flow.*
 
+**[🌐 Live demo](https://yash-vrdhan.github.io/Aetheria_workspace/)**
+
 [![React 19](https://img.shields.io/badge/React-19.2-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8.2-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg?style=for-the-badge)](LICENSE)
@@ -141,6 +143,10 @@ npm run build
 # Preview production build locally
 npm run preview
 ```
+
+### Deployment
+
+The site is deployed to GitHub Pages at <https://yash-vrdhan.github.io/Aetheria_workspace/>. Every push to `main` runs the workflow in `.github/workflows/deploy.yml`, which installs dependencies, runs `npm run build` (with the base path set to `/Aetheria_workspace/`), and publishes `dist/` through GitHub Actions. The workflow can also be run by hand from the Actions tab via `workflow_dispatch`. For GitHub Pages to serve it, the repository's Pages source must be set to **GitHub Actions** in the repository settings.
 
 ---
 
