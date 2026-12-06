@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import VectorForestScene, { BIOMES } from './components/background/VectorForestScene';
-import ForestCanvas3D from './components/background/ForestCanvas3D';
+import { BIOMES } from './components/background/VectorForestScene';
+import BackgroundStage from './components/background/BackgroundStage';
 import SceneSelector from './components/background/SceneSelector';
 import AudioPlayer from './components/audio/AudioPlayer';
 import AmbientMixer from './components/audio/AmbientMixer';
@@ -10,13 +10,13 @@ import AiSubwindow from './components/ai/AiSubwindow';
 import NotionEditor from './components/notes/NotionEditor';
 import TaskBoard from './components/habits/TaskBoard';
 import GlassWindow from './components/common/GlassWindow';
-import Dock, { DOCK_ITEMS } from './components/common/Dock';
+import Dock from './components/common/Dock';
 import TopBar from './components/common/TopBar';
 import CommandPalette from './components/common/CommandPalette';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { 
   Trees, Music, Sliders, Timer, Calendar, 
-  Bot, FileText, CheckSquare, Eye, Sparkles 
+  Bot, FileText, CheckSquare, Eye
 } from 'lucide-react';
 
 const INITIAL_WINDOWS = {
@@ -30,8 +30,16 @@ const INITIAL_WINDOWS = {
   biomes: { isOpen: false, isMinimized: false, zIndex: 15, pos: { x: window.innerWidth / 2 - 180, y: 60 }, size: { width: 380, height: 580 } }
 };
 
+// One-time migration: everyone lands in the new flagship 3D realm once.
+try {
+  if (!localStorage.getItem('aetheria_v2_realms')) {
+    localStorage.setItem('aetheria_active_biome', JSON.stringify('whisperingPines'));
+    localStorage.setItem('aetheria_v2_realms', '1');
+  }
+} catch { /* storage unavailable */ }
+
 export default function App() {
-  const [currentBiome, setBiome] = useLocalStorage('aetheria_active_biome', 'pine');
+  const [currentBiome, setBiome] = useLocalStorage('aetheria_active_biome', 'whisperingPines');
   const [weather, setWeather] = useLocalStorage('aetheria_active_weather', 'clear');
   const [windows, setWindows] = useLocalStorage('aetheria_windows_state', INITIAL_WINDOWS);
   const [topZIndex, setTopZIndex] = useState(20);
@@ -39,7 +47,7 @@ export default function App() {
   const [isCmdOpen, setIsCmdOpen] = useState(false);
   const [mousePos, setMousePos] = useState({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
 
-  const activeBiomeInfo = BIOMES[currentBiome] || BIOMES.pine;
+  const activeBiomeInfo = BIOMES[currentBiome] || BIOMES.whisperingPines;
 
   // Track dynamic CSS variable for current accent color
   useEffect(() => {
@@ -128,12 +136,18 @@ export default function App() {
     }));
   };
 
+  const updateWindowGeometry = (id, pos, size) => {
+    setWindows(prev => ({
+      ...prev,
+      [id]: { ...prev[id], pos, size }
+    }));
+  };
+
   return (
     <div className="desktop-viewport">
       {/* 3D & Vector Living Forest Environment */}
       <div className="forest-world-container">
-        <VectorForestScene currentBiome={currentBiome} mousePos={mousePos} />
-        <ForestCanvas3D currentBiome={currentBiome} weather={weather} mousePos={mousePos} />
+        <BackgroundStage currentBiome={currentBiome} weather={weather} mousePos={mousePos} />
         <div className="world-lighting-vignette" />
       </div>
 
@@ -150,7 +164,6 @@ export default function App() {
         {/* Top Status Header */}
         <TopBar
           currentBiome={currentBiome}
-          weather={weather}
           onOpenCmdPalette={() => setIsCmdOpen(true)}
           zenMode={zenMode}
           setZenMode={setZenMode}
@@ -170,6 +183,7 @@ export default function App() {
           onClose={closeWindow}
           onMinimize={minimizeWindow}
           onFocus={bringToFocus}
+          onGeometryChange={updateWindowGeometry}
         >
           <SceneSelector
             currentBiome={currentBiome}
@@ -193,6 +207,7 @@ export default function App() {
           onClose={closeWindow}
           onMinimize={minimizeWindow}
           onFocus={bringToFocus}
+          onGeometryChange={updateWindowGeometry}
         >
           <AudioPlayer accentColor={activeBiomeInfo.accentColor} />
         </GlassWindow>
@@ -210,6 +225,7 @@ export default function App() {
           onClose={closeWindow}
           onMinimize={minimizeWindow}
           onFocus={bringToFocus}
+          onGeometryChange={updateWindowGeometry}
         >
           <AmbientMixer accentColor={activeBiomeInfo.accentColor} />
         </GlassWindow>
@@ -227,6 +243,7 @@ export default function App() {
           onClose={closeWindow}
           onMinimize={minimizeWindow}
           onFocus={bringToFocus}
+          onGeometryChange={updateWindowGeometry}
         >
           <PomodoroTimer accentColor={activeBiomeInfo.accentColor} />
         </GlassWindow>
@@ -244,6 +261,7 @@ export default function App() {
           onClose={closeWindow}
           onMinimize={minimizeWindow}
           onFocus={bringToFocus}
+          onGeometryChange={updateWindowGeometry}
         >
           <CalendarWidget accentColor={activeBiomeInfo.accentColor} />
         </GlassWindow>
@@ -261,6 +279,7 @@ export default function App() {
           onClose={closeWindow}
           onMinimize={minimizeWindow}
           onFocus={bringToFocus}
+          onGeometryChange={updateWindowGeometry}
         >
           <AiSubwindow accentColor={activeBiomeInfo.accentColor} />
         </GlassWindow>
@@ -278,6 +297,7 @@ export default function App() {
           onClose={closeWindow}
           onMinimize={minimizeWindow}
           onFocus={bringToFocus}
+          onGeometryChange={updateWindowGeometry}
         >
           <NotionEditor accentColor={activeBiomeInfo.accentColor} />
         </GlassWindow>
@@ -295,6 +315,7 @@ export default function App() {
           onClose={closeWindow}
           onMinimize={minimizeWindow}
           onFocus={bringToFocus}
+          onGeometryChange={updateWindowGeometry}
         >
           <TaskBoard accentColor={activeBiomeInfo.accentColor} />
         </GlassWindow>

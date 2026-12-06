@@ -20,7 +20,9 @@ export default function ForestCanvas3D({ currentBiome = 'pine', weather = 'clear
     // ── Particle counts based on biome ──
     const isNight = currentBiome === 'night' || currentBiome === 'nordicFjord';
     const isSakuraType = currentBiome === 'sakura' || currentBiome === 'sakuraJapan';
-    const isSnowy = currentBiome === 'himalaya';
+    const isSnowy = currentBiome === 'himalaya' || weather === 'snow';
+    const isStorm = weather === 'storm';
+    const isMist = weather === 'mist';
     const isBeach = currentBiome === 'tropicalBeach';
     const isRedwood = currentBiome === 'enchantedRedwood';
 
@@ -53,7 +55,7 @@ export default function ForestCanvas3D({ currentBiome = 'pine', weather = 'clear
     }));
 
     // 2. Slow Drifting Leaves / Sakura Petals / Snowflakes
-    const leaves = Array.from({ length: isSnowy ? 50 : leafCount }, () => ({
+    const leaves = Array.from({ length: isSnowy ? (weather === 'snow' ? 110 : 50) : leafCount }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
       size: isSnowy ? (2.0 + Math.random() * 3.5) : (3.5 + Math.random() * 5.5),
@@ -62,12 +64,12 @@ export default function ForestCanvas3D({ currentBiome = 'pine', weather = 'clear
       rotation: Math.random() * 360,
       rotSpeed: (Math.random() - 0.5) * 0.8,
       oscillation: Math.random() * Math.PI * 2,
-      color: isSakuraType
+      color: isSnowy
+        ? `rgba(255, 255, 255, ${0.4 + Math.random() * 0.4})`
+        : isSakuraType
         ? 'rgba(244, 114, 182, 0.7)'
         : currentBiome === 'autumn'
         ? (Math.random() > 0.5 ? 'rgba(245, 158, 11, 0.75)' : 'rgba(220, 38, 38, 0.75)')
-        : isSnowy
-        ? `rgba(255, 255, 255, ${0.4 + Math.random() * 0.4})`
         : 'rgba(52, 211, 153, 0.45)'
     }));
 
@@ -81,11 +83,11 @@ export default function ForestCanvas3D({ currentBiome = 'pine', weather = 'clear
     }));
 
     // 4. Smooth Rain Drops
-    const rainDrops = Array.from({ length: 90 }, () => ({
+    const rainDrops = Array.from({ length: isStorm ? 260 : 90 }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
       length: 10 + Math.random() * 14,
-      speed: 9 + Math.random() * 6,
+      speed: (isStorm ? 14 : 9) + Math.random() * 6,
       thickness: 0.9 + Math.random() * 0.8,
       alpha: 0.15 + Math.random() * 0.25
     }));
@@ -115,6 +117,17 @@ export default function ForestCanvas3D({ currentBiome = 'pine', weather = 'clear
       pulseSpeed: 0.008 + Math.random() * 0.015,
       hue: Math.random() > 0.5 ? 160 : 280  // green or purple
     }));
+
+    // 7. Mist haze blobs + storm lightning state
+    const hazeBlobs = Array.from({ length: isMist ? 9 : 0 }, () => ({
+      x: Math.random() * width,
+      y: height * (0.3 + Math.random() * 0.7),
+      r: 220 + Math.random() * 280,
+      speed: 0.08 + Math.random() * 0.18
+    }));
+    let flash = 0;
+    let secondStrike = true;
+    let nextFlash = 120 + Math.random() * 240; // frames
 
     const splashes = [];
 
@@ -170,11 +183,11 @@ export default function ForestCanvas3D({ currentBiome = 'pine', weather = 'clear
       }
 
       // Render Rain Streaks & Splashes
-      const isRaining = weather === 'rain' || currentBiome === 'rainforest';
+      const isRaining = weather === 'rain' || isStorm || currentBiome === 'rainforest';
       if (isRaining) {
         rainDrops.forEach(drop => {
           drop.y += drop.speed;
-          drop.x += 0.8;
+          drop.x += isStorm ? 2.2 : 0.8;
           if (drop.y > height - 30) {
             splashes.push({
               x: drop.x,
@@ -306,6 +319,40 @@ export default function ForestCanvas3D({ currentBiome = 'pine', weather = 'clear
         ctx.fillStyle = `hsla(${particle.hue}, 80%, 70%, ${currentAlpha})`;
         ctx.fill();
       });
+
+      // Mist haze: soft drifting fog banks over a pale veil
+      if (isMist) {
+        ctx.fillStyle = 'rgba(205, 220, 230, 0.10)';
+        ctx.fillRect(0, 0, width, height);
+        hazeBlobs.forEach(b => {
+          b.x += b.speed;
+          if (b.x - b.r > width) b.x = -b.r;
+          const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+          g.addColorStop(0, 'rgba(220, 232, 240, 0.16)');
+          g.addColorStop(1, 'rgba(220, 232, 240, 0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+        });
+      }
+
+      // Storm: occasional double-strike lightning flash across the whole screen
+      if (isStorm) {
+        nextFlash -= 1;
+        if (nextFlash <= 0) {
+          flash = 1;
+          secondStrike = false;
+          nextFlash = 180 + Math.random() * 420;
+        }
+        if (flash > 0.02) {
+          ctx.fillStyle = `rgba(214, 226, 255, ${flash * 0.32})`;
+          ctx.fillRect(0, 0, width, height);
+          flash *= 0.88;
+          if (!secondStrike && flash < 0.3) {
+            flash = 0.75; // quick second strike
+            secondStrike = true;
+          }
+        }
+      }
 
       // Render Calming Bioluminescent Fireflies (Smooth, serene natural floating)
       fireflies.forEach(fly => {

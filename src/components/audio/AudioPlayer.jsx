@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { soundSynth } from './SoundSynth';
 import WaveformVisualizer from './WaveformVisualizer';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { 
-  Play, Pause, SkipForward, SkipBack, Volume2, VolumeX, 
-  Radio, Disc3, Plus, Link2, Sparkles, Tv, TvMinimal 
+  Play, Pause, SkipForward, SkipBack, 
+  Disc3, Plus, Sparkles, Tv, TvMinimal 
 } from 'lucide-react';
 
 function YoutubeIcon({ size = 16, style = {} }) {
@@ -44,8 +45,8 @@ export default function AudioPlayer({ accentColor = '#34d399' }) {
 
   // Synth State
   const [synthIdx, setSynthIdx] = useState(0);
-  const [volume, setVolume] = useState(0.7);
-  const [isMuted, setIsMuted] = useState(false);
+  const [volume] = useState(0.7);
+  const [isMuted] = useState(false);
 
   // Extract YouTube ID from various URL formats
   const extractYouTubeId = (url) => {
@@ -159,51 +160,48 @@ export default function AudioPlayer({ accentColor = '#34d399' }) {
           border: '1px solid var(--glass-border)'
         }}
       >
-        <button
-          onClick={() => handleSwitchMode('youtube')}
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: 'var(--radius-full)',
-            background: playerMode === 'youtube' ? '#ef4444' : 'transparent',
-            color: playerMode === 'youtube' ? '#ffffff' : 'var(--text-secondary)',
-            border: 'none',
-            fontSize: '11px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            transition: 'var(--transition-fast)'
-          }}
-        >
-          <YoutubeIcon size={13} />
-          YouTube Live Radio
-        </button>
-
-        <button
-          onClick={() => handleSwitchMode('synth')}
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: 'var(--radius-full)',
-            background: playerMode === 'synth' ? accentColor : 'transparent',
-            color: playerMode === 'synth' ? '#030712' : 'var(--text-secondary)',
-            border: 'none',
-            fontSize: '11px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            transition: 'var(--transition-fast)'
-          }}
-        >
-          <Sparkles size={13} />
-          Generative Chords
-        </button>
+        {[
+          { key: 'youtube', label: 'YouTube Live Radio', icon: <YoutubeIcon size={13} />, bg: '#ef4444', fg: '#ffffff' },
+          { key: 'synth', label: 'Generative Chords', icon: <Sparkles size={13} />, bg: accentColor, fg: '#030712' }
+        ].map(opt => {
+          const on = playerMode === opt.key;
+          return (
+            <button
+              key={opt.key}
+              onClick={() => handleSwitchMode(opt.key)}
+              aria-pressed={on}
+              style={{
+                position: 'relative',
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: 'var(--radius-full)',
+                background: 'transparent',
+                color: on ? opt.fg : 'var(--text-secondary)',
+                border: 'none',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                transition: 'color 0.15s'
+              }}
+            >
+              {on && (
+                <motion.span
+                  layoutId="audio-mode-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  style={{ position: 'absolute', inset: 0, borderRadius: 'var(--radius-full)', background: opt.bg }}
+                />
+              )}
+              <span style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
+                {opt.icon}
+                {opt.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Main Player Display */}
@@ -318,12 +316,14 @@ export default function AudioPlayer({ accentColor = '#34d399' }) {
 
       {/* Play / Next / Prev Controls */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
-        <button onClick={handlePrev} className="btn-icon" title="Previous Station">
+        <button onClick={handlePrev} className="btn-icon" title="Previous Station" aria-label="Previous station">
           <SkipBack size={15} />
         </button>
 
-        <button 
+        <motion.button 
           onClick={togglePlay} 
+          whileTap={{ scale: 0.92 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
           className="btn-primary"
           style={{ 
             width: '46px', 
@@ -334,11 +334,23 @@ export default function AudioPlayer({ accentColor = '#34d399' }) {
             boxShadow: playerMode === 'youtube' ? '0 0 16px rgba(239, 68, 68, 0.4)' : `0 0 16px ${accentColor}66`
           }}
           title={isPlaying ? 'Pause' : 'Play'}
+          aria-label={isPlaying ? 'Pause' : 'Play'}
         >
-          {isPlaying ? <Pause size={18} /> : <Play size={18} style={{ marginLeft: '2px' }} />}
-        </button>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={isPlaying ? 'pause' : 'play'}
+              initial={{ scale: 0.5, opacity: 0, rotate: -40 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              exit={{ scale: 0.5, opacity: 0, rotate: 40 }}
+              transition={{ duration: 0.12 }}
+              style={{ display: 'flex' }}
+            >
+              {isPlaying ? <Pause size={18} /> : <Play size={18} style={{ marginLeft: '2px' }} />}
+            </motion.span>
+          </AnimatePresence>
+        </motion.button>
 
-        <button onClick={handleNext} className="btn-icon" title="Next Station">
+        <button onClick={handleNext} className="btn-icon" title="Next Station" aria-label="Next station">
           <SkipForward size={15} />
         </button>
       </div>
@@ -359,7 +371,16 @@ export default function AudioPlayer({ accentColor = '#34d399' }) {
             </button>
           </div>
 
+          <AnimatePresence initial={false}>
           {showAddUrl && (
+            <motion.div
+              key="add-url"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 38 }}
+              style={{ overflow: 'hidden' }}
+            >
             <form onSubmit={handleAddCustomUrl} style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
               <input 
                 type="text"
@@ -374,7 +395,9 @@ export default function AudioPlayer({ accentColor = '#34d399' }) {
                 Play
               </button>
             </form>
+            </motion.div>
           )}
+          </AnimatePresence>
 
           {/* YouTube Station List */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', maxHeight: '150px', overflowY: 'auto' }}>

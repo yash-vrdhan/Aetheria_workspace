@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
-import { FileText, Plus, Trash2, CheckSquare, Sparkles, BookOpen, Bold, Italic, List, Code } from 'lucide-react';
+import { FileText, Plus, Trash2, CheckSquare, Bold, Italic, Code } from 'lucide-react';
 
 const INITIAL_DOCS = [
   {
@@ -94,49 +95,75 @@ export default function NotionEditor({ accentColor = '#34d399' }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '10px' }}>
       {/* Doc Tabs Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', paddingBottom: '4px', borderBottom: '1px solid var(--glass-border)' }}>
+      <div role="tablist" style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', paddingBottom: '4px', borderBottom: '1px solid var(--glass-border)' }}>
+        <AnimatePresence initial={false}>
         {docs.map(doc => {
           const isActive = doc.id === activeDocId;
           return (
-            <div
+            <motion.div
               key={doc.id}
+              role="tab"
+              tabIndex={0}
+              aria-selected={isActive}
               onClick={() => setActiveDocId(doc.id)}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  setActiveDocId(doc.id);
+                }
+              }}
+              layout="position"
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.12 } }}
+              transition={{ type: 'spring', stiffness: 440, damping: 34 }}
               style={{
+                position: 'relative',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
                 padding: '6px 12px',
                 borderRadius: 'var(--radius-sm)',
-                background: isActive ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                border: isActive ? `1px solid ${accentColor}` : '1px solid transparent',
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: '1px solid transparent',
                 color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                 fontSize: '12px',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
-                transition: 'var(--transition-fast)'
+                flexShrink: 0
               }}
             >
-              <FileText size={12} style={{ color: isActive ? accentColor : 'var(--text-muted)' }} />
-              <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {isActive && (
+                <motion.span
+                  layoutId="note-tab-highlight"
+                  transition={{ type: 'spring', stiffness: 500, damping: 36 }}
+                  style={{ position: 'absolute', inset: 0, borderRadius: 'var(--radius-sm)', background: 'rgba(255, 255, 255, 0.12)', border: `1px solid ${accentColor}` }}
+                />
+              )}
+              <FileText size={12} style={{ position: 'relative', color: isActive ? accentColor : 'var(--text-muted)' }} />
+              <span style={{ position: 'relative', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {doc.title || 'Untitled'}
               </span>
               {docs.length > 1 && (
                 <button
                   onClick={(e) => deleteDoc(doc.id, e)}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', marginLeft: '2px' }}
+                  aria-label={`Delete ${doc.title || 'note'}`}
+                  style={{ position: 'relative', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', marginLeft: '2px' }}
                 >
                   <Trash2 size={11} />
                 </button>
               )}
-            </div>
+            </motion.div>
           );
         })}
+        </AnimatePresence>
 
         <button 
           onClick={createNewDoc}
           className="btn-icon"
           style={{ width: '26px', height: '26px', minWidth: '26px' }}
           title="New Note Page"
+          aria-label="New note page"
         >
           <Plus size={13} />
         </button>

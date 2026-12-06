@@ -1,5 +1,38 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Minus, Square, X, Maximize2, Minimize2 } from 'lucide-react';
+import React, { useRef, useEffect, useState, useCallback, useSyncExternalStore } from 'react';
+import { motion, AnimatePresence, animate, useMotionValue } from 'motion/react';
+
+/* ── Tiny shared registry so each window knows whether it is the frontmost one ── */
+const registry = new Map();
+const listeners = new Set();
+let activeId = null;
+
+function recomputeActive() {
+  let best = null;
+  let bestZ = -Infinity;
+  registry.forEach((v, id) => {
+    if (v.visible && v.z > bestZ) {
+      bestZ = v.z;
+      best = id;
+    }
+  });
+  if (best !== activeId) {
+    activeId = best;
+    listeners.forEach((l) => l());
+  }
+}
+const subscribe = (cb) => {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+};
+const getActive = () => activeId;
+
+const SPRING = { type: 'spring', stiffness: 440, damping: 34, mass: 0.9 };
+const LAYOUT_SPRING = { type: 'spring', stiffness: 380, damping: 36 };
+
+const clampPos = (p, s) => ({
+  x: Math.max(10, Math.min(Math.max(10, window.innerWidth - s.width - 10), p.x)),
+  y: Math.max(10, Math.min(Math.max(10, window.innerHeight - 80), p.y)),
+});
 
 export default function GlassWindow({
   id,
@@ -11,174 +44,192 @@ export default function GlassWindow({
   onMinimize,
   zIndex,
   onFocus,
+  onGeometryChange,
   defaultPos = { x: 100, y: 100 },
   defaultSize = { width: 440, height: 480 },
   minWidth = 320,
   minHeight = 280,
-  children
+  children,
 }) {
-  const [pos, setPos] = useState(defaultPos);
-  const [size, setSize] = useState(defaultSize);
+  const [initial] = useState(() => {
+    const size = {
+      width: Math.min(defaultSize.width, Math.max(minWidth, window.innerWidth - 20)),
+      height: defaultSize.height,
+    };
+    return { size, pos: clampPos(defaultPos, size) };
+  });
+
+  // Geometry lives in motion values: drag/resize write them directly (no re-render per frame).
+  const left = useMotionValue(initial.pos.x);
+  const top = useMotionValue(initial.pos.y);
+  const width = useMotionValue(initial.size.width);
+  const height = useMotionValue(initial.size.height);
+
   const [isMaximized, setIsMaximized] = useState(false);
-  const [prevPosSize, setPrevPosSize] = useState(null);
+  const prevGeometry = useRef(null);
+  const dragCleanup = useRef(null);
 
-  const windowRef = useRef(null);
-  const isDraggingRef = useRef(false);
-  const isResizingRef = useRef(false);
-  const dragOffsetRef = useRef({ x: 0, y: 0 });
-  const resizeStartRef = useRef({ x: 0, y: 0, width: 0, height: 0 });
+  const activeWindow = useSyncExternalStore(subscribe, getActive);
+  const isActive = activeWindow === id && isOpen && !isMinimized;
 
-  // Handle Dragging
-  const handleMouseDownHeader = (e) => {
-    if (e.target.closest('button')) return;
-    onFocus(id);
-    if (isMaximized) return;
+  useEffect(() => {
+    registry.set(id, { z: zIndex ?? 0, visible: !!isOpen && !isMinimized });
+    recomputeActive();
+  }, [id, zIndex, isOpen, isMinimized]);
 
-    isDraggingRef.current = true;
-    dragOffsetRef.current = {
-      x: e.clientX - pos.x,
-      y: e.clientY - pos.y
+  useEffect(
+    () => () => {
+      registry.delete(id);
+      recomputeActive();
+    },
+    [id]
+  );
+
+  useEffect(() => () => dragCleanup.current?.(), []);
+
+  // Where the window flies to when minimized: bottom-centre, where the dock lives.
+  const getMinimizeTarget = useCallback(() => {
+    const cx = left.get() + width.get() / 2;
+    const cy = top.get() + height.get() / 2;
+    return {
+      x: window.innerWidth / 2 - cx,
+      y: window.innerHeight - 48 - cy,
+      scale: 0.12,
+      opacity: 0,
     };
+  }, [left, top, width, height]);
 
-    const handleMouseMove = (moveEvent) => {
-      if (!isDraggingRef.current) return;
-      const newX = Math.max(10, Math.min(window.innerWidth - size.width - 10, moveEvent.clientX - dragOffsetRef.current.x));
-      const newY = Math.max(10, Math.min(window.innerHeight - 80, moveEvent.clientY - dragOffsetRef.current.y));
-      setPos({ x: newX, y: newY });
-    };
-
-    const handleMouseUp = () => {
-      isDraggingRef.current = false;
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+  // Reports the final geometry once per gesture (on mouseup), never per frame.
+  const reportGeometry = () => {
+    onGeometryChange?.(
+      id,
+      { x: left.get(), y: top.get() },
+      { width: width.get(), height: height.get() }
+    );
   };
 
-  // Handle Resizing
+  const startPointerSession = (onMove, onEnd) => {
+    const handleMove = (ev) => onMove(ev);
+    const stop = () => {
+      window.removeEventListener('mousemove', handleMove);
+      window.removeEventListener('mouseup', handleUp);
+      dragCleanup.current = null;
+    };
+    const handleUp = () => {
+      stop();
+      onEnd?.();
+    };
+    dragCleanup.current?.();
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleUp);
+    dragCleanup.current = stop;
+  };
+
+  const handleMouseDownHeader = (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    onFocus(id);
+    if (isMaximized) return;
+    e.preventDefault(); // avoid text selection while dragging
+
+    const offX = e.clientX - left.get();
+    const offY = e.clientY - top.get();
+    startPointerSession((ev) => {
+      const p = clampPos({ x: ev.clientX - offX, y: ev.clientY - offY }, { width: width.get() });
+      left.set(p.x);
+      top.set(p.y);
+    }, reportGeometry);
+  };
+
   const handleMouseDownResize = (e) => {
     e.stopPropagation();
+    e.preventDefault();
     onFocus(id);
     if (isMaximized) return;
 
-    isResizingRef.current = true;
-    resizeStartRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      width: size.width,
-      height: size.height
-    };
-
-    const handleMouseMove = (moveEvent) => {
-      if (!isResizingRef.current) return;
-      const deltaX = moveEvent.clientX - resizeStartRef.current.x;
-      const deltaY = moveEvent.clientY - resizeStartRef.current.y;
-      
-      const newWidth = Math.max(minWidth, Math.min(window.innerWidth - pos.x - 20, resizeStartRef.current.width + deltaX));
-      const newHeight = Math.max(minHeight, Math.min(window.innerHeight - pos.y - 80, resizeStartRef.current.height + deltaY));
-      
-      setSize({ width: newWidth, height: newHeight });
-    };
-
-    const handleMouseUp = () => {
-      isResizingRef.current = false;
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    const start = { x: e.clientX, y: e.clientY, w: width.get(), h: height.get() };
+    startPointerSession((ev) => {
+      width.set(Math.max(minWidth, Math.min(window.innerWidth - left.get() - 20, start.w + ev.clientX - start.x)));
+      height.set(Math.max(minHeight, Math.min(window.innerHeight - top.get() - 80, start.h + ev.clientY - start.y)));
+    }, reportGeometry);
   };
 
   const toggleMaximize = () => {
-    if (isMaximized) {
-      if (prevPosSize) {
-        setPos(prevPosSize.pos);
-        setSize(prevPosSize.size);
-      }
-      setIsMaximized(false);
-    } else {
-      setPrevPosSize({ pos, size });
-      setPos({ x: 30, y: 70 });
-      setSize({ width: window.innerWidth - 60, height: window.innerHeight - 160 });
-      setIsMaximized(true);
+    const targets = isMaximized
+      ? prevGeometry.current || { x: left.get(), y: top.get(), w: width.get(), h: height.get() }
+      : { x: 30, y: 70, w: window.innerWidth - 60, h: window.innerHeight - 160 };
+    if (!isMaximized) {
+      prevGeometry.current = { x: left.get(), y: top.get(), w: width.get(), h: height.get() };
     }
+    animate(left, targets.x, LAYOUT_SPRING);
+    animate(top, targets.y, LAYOUT_SPRING);
+    animate(width, targets.w, LAYOUT_SPRING);
+    animate(height, targets.h, LAYOUT_SPRING);
+    setIsMaximized(!isMaximized);
   };
 
-  if (!isOpen) return null;
+  const variants = {
+    enter: { opacity: 0, scale: 0.92, y: 14, x: 0 },
+    open: { opacity: 1, scale: 1, y: 0, x: 0, transition: SPRING },
+    minimized: () => ({ ...getMinimizeTarget(), transition: { ...SPRING, stiffness: 360 } }),
+    exit: { opacity: 0, scale: 0.94, y: 6, transition: { duration: 0.14, ease: 'easeIn' } },
+  };
 
   return (
-    <div
-      ref={windowRef}
-      className={`glass-window ${isMinimized ? 'minimized' : ''}`}
-      onMouseDown={() => onFocus(id)}
-      style={{
-        left: `${pos.x}px`,
-        top: `${pos.y}px`,
-        width: `${size.width}px`,
-        height: `${size.height}px`,
-        zIndex: zIndex
-      }}
-    >
-      {/* Titlebar */}
-      <div className="window-titlebar" onMouseDown={handleMouseDownHeader}>
-        <div className="window-title-group">
-          {Icon && <Icon size={16} className="window-icon" />}
-          <span className="window-title">{title}</span>
-        </div>
-
-        <div className="window-controls">
-          <button 
-            className="window-btn window-btn-minimize" 
-            onClick={() => onMinimize(id)}
-            title="Minimize"
-          />
-          <button 
-            className="window-btn window-btn-maximize" 
-            onClick={toggleMaximize}
-            title={isMaximized ? 'Restore' : 'Maximize'}
-          />
-          <button 
-            className="window-btn window-btn-close" 
-            onClick={() => onClose(id)}
-            title="Close"
-          />
-        </div>
-      </div>
-
-      {/* Content Container */}
-      <div className="window-content">
-        {children}
-      </div>
-
-      {/* Resize Handle */}
-      {!isMaximized && (
-        <div
-          onMouseDown={handleMouseDownResize}
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            right: 0,
-            width: '18px',
-            height: '18px',
-            cursor: 'nwse-resize',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 10
-          }}
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key={id}
+          role="dialog"
+          aria-label={title}
+          className={`glass-window ${isMinimized ? 'minimized' : ''} ${isActive ? 'active-window' : ''}`}
+          onMouseDown={() => onFocus(id)}
+          variants={variants}
+          initial={isMinimized ? 'minimized' : 'enter'}
+          animate={isMinimized ? 'minimized' : 'open'}
+          exit="exit"
+          inert={isMinimized || undefined}
+          style={{ left, top, width, height, zIndex, transformOrigin: '50% 50%' }}
         >
-          <div style={{
-            width: '8px',
-            height: '8px',
-            borderBottom: '2px solid rgba(255, 255, 255, 0.4)',
-            borderRight: '2px solid rgba(255, 255, 255, 0.4)',
-            borderRadius: '1px'
-          }} />
-        </div>
+          {/* Titlebar */}
+          <div className="window-titlebar" onMouseDown={handleMouseDownHeader} onDoubleClick={toggleMaximize}>
+            <div className="window-title-group">
+              {Icon && <Icon size={16} className="window-icon" />}
+              <span className="window-title">{title}</span>
+            </div>
+
+            <div className="window-controls">
+              <button
+                className="window-btn window-btn-minimize"
+                onClick={() => onMinimize(id)}
+                title="Minimize"
+                aria-label={`Minimize ${title}`}
+              />
+              <button
+                className="window-btn window-btn-maximize"
+                onClick={toggleMaximize}
+                title={isMaximized ? 'Restore' : 'Maximize'}
+                aria-label={isMaximized ? `Restore ${title}` : `Maximize ${title}`}
+              />
+              <button
+                className="window-btn window-btn-close"
+                onClick={() => onClose(id)}
+                title="Close"
+                aria-label={`Close ${title}`}
+              />
+            </div>
+          </div>
+
+          {/* Content Container */}
+          <div className="window-content">{children}</div>
+
+          {/* Resize Handle */}
+          {!isMaximized && (
+            <div className="window-resize-handle" onMouseDown={handleMouseDownResize}>
+              <div className="window-resize-grip" />
+            </div>
+          )}
+        </motion.div>
       )}
-    </div>
+    </AnimatePresence>
   );
 }

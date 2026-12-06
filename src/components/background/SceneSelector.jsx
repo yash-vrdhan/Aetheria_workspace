@@ -1,10 +1,15 @@
 import React from 'react';
 import { BIOMES } from './VectorForestScene';
-import { Trees, Sparkles, CloudRain, Sun, Moon, Flame, Mountain, Image } from 'lucide-react';
+import { Trees, Sparkles, Image, Sun, CloudRain, CloudLightning, Snowflake, CloudFog } from 'lucide-react';
+import { WEATHER_OPTIONS } from '../3d/weatherOptions';
+
+const WEATHER_ICONS = { Sun, CloudRain, CloudLightning, Snowflake, CloudFog };
+const WEATHER_COLORS = { clear: '#f59e0b', rain: '#38bdf8', storm: '#a78bfa', snow: '#e0f2fe', mist: '#94a3b8' };
 
 export default function SceneSelector({ currentBiome, setBiome, weather, setWeather, onClose }) {
   const vectorBiomes = Object.values(BIOMES).filter(b => b.category === 'vector');
   const photoBiomes = Object.values(BIOMES).filter(b => b.category === 'photo');
+  const threeDBiomes = Object.values(BIOMES).filter(b => b.category === '3d');
 
   const renderBiomeButton = (biome) => {
     const isActive = currentBiome === biome.id;
@@ -45,7 +50,7 @@ export default function SceneSelector({ currentBiome, setBiome, weather, setWeat
             {biome.tagline}
           </div>
         </div>
-        {biome.category === 'photo' && (
+        {(biome.category === 'photo' || biome.category === '3d') && (
           <div style={{
             fontSize: '9px',
             fontWeight: 700,
@@ -57,7 +62,7 @@ export default function SceneSelector({ currentBiome, setBiome, weather, setWeat
             textTransform: 'uppercase',
             flexShrink: 0
           }}>
-            HD
+            {biome.category === '3d' ? '3D' : 'HD'}
           </div>
         )}
       </button>
@@ -66,8 +71,29 @@ export default function SceneSelector({ currentBiome, setBiome, weather, setWeat
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '480px', overflowY: 'auto', paddingRight: '4px' }}>
-      {/* Immersive Photo Scenes Section */}
+      {/* 3D Interactive Scenes Section */}
       <div>
+        <div style={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: '6px',
+          fontSize: '11px', 
+          fontWeight: 600, 
+          color: 'var(--text-muted)', 
+          textTransform: 'uppercase', 
+          letterSpacing: '0.8px', 
+          marginBottom: '8px' 
+        }}>
+          <Sparkles size={12} />
+          3D Realms
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(1, 1fr)', gap: '8px' }}>
+          {threeDBiomes.map(renderBiomeButton)}
+        </div>
+      </div>
+
+      {/* Immersive Photo Scenes Section */}
+      <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '14px' }}>
         <div style={{ 
           display: 'flex', 
           alignItems: 'center', 
@@ -113,34 +139,26 @@ export default function SceneSelector({ currentBiome, setBiome, weather, setWeat
         <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>
           Weather & Atmosphere
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            onClick={() => setWeather('clear')}
-            className={`btn-secondary ${weather === 'clear' ? 'active' : ''}`}
-            style={{
-              flex: 1,
-              padding: '8px 12px',
-              fontSize: '12px',
-              border: weather === 'clear' ? '1px solid var(--accent-current)' : '1px solid var(--glass-border)',
-              background: weather === 'clear' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.04)'
-            }}
-          >
-            <Sun size={14} style={{ color: '#f59e0b' }} /> Clear Sky
-          </button>
-
-          <button
-            onClick={() => setWeather('rain')}
-            className={`btn-secondary ${weather === 'rain' ? 'active' : ''}`}
-            style={{
-              flex: 1,
-              padding: '8px 12px',
-              fontSize: '12px',
-              border: weather === 'rain' ? '1px solid var(--accent-current)' : '1px solid var(--glass-border)',
-              background: weather === 'rain' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.04)'
-            }}
-          >
-            <CloudRain size={14} style={{ color: '#38bdf8' }} /> Rain Shower
-          </button>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+          {WEATHER_OPTIONS.map((opt) => {
+            const Icon = WEATHER_ICONS[opt.icon] || Sun;
+            const active = weather === opt.id;
+            return (
+              <button
+                key={opt.id}
+                onClick={() => setWeather(opt.id)}
+                className={`btn-secondary ${active ? 'active' : ''}`}
+                style={{
+                  padding: '8px 8px',
+                  fontSize: '12px',
+                  border: active ? '1px solid var(--accent-current)' : '1px solid var(--glass-border)',
+                  background: active ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.04)'
+                }}
+              >
+                <Icon size={14} style={{ color: WEATHER_COLORS[opt.id] }} /> {opt.label}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
